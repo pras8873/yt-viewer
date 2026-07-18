@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi Video Instance Launcher</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0a0a0a;color:#fff;margin:0;padding:20px}.container{max-width:700px;margin:40px auto;background:#111;padding:30px;border-radius:12px;box-shadow:0 10px 30px rgba(0,255,157,.1)}h1{text-align:center;color:#00ff9d}label{display:block;margin:15px 0 8px;font-weight:bold;color:#00ff9d}input{width:100%;padding:14px;background:#222;border:2px solid #333;color:#fff;border-radius:8px;font-size:16px}button{width:100%;padding:16px;margin-top:20px;background:#00ff9d;color:#000;border:none;border-radius:8px;font-size:18px;font-weight:bold;cursor:pointer}button:hover{background:#00cc7a}.log{margin-top:20px;background:#1a1a1a;padding:15px;border-radius:8px;max-height:400px;overflow-y:auto;font-family:monospace;font-size:14px}
+</style>
+</head>
+<body><div class="container"><h1>🎥 Multi Video Launcher</h1>
+<label>Video / Stream URL</label><input type="text" id="url" placeholder="https://youtube.com/watch?v=...">
+<label>Number of Instances (1-15)</label><input type="number" id="count" value="5" min="1" max="15">
+<button onclick="launchInstances()">🚀 Launch Instances</button><div class="log" id="log"></div></div>
+<script>
+const BACKEND_URL="http://your-server-ip:3000";
+async function launchInstances(){const url=document.getElementById('url').value.trim();const count=document.getElementById('count').value;const logEl=document.getElementById('log');if(!url)return alert("Please enter a video URL");logEl.innerHTML="<p style='color:orange'>Connecting to backend...</p>";try{const res=await fetch(`${BACKEND_URL}/api/launch`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url,count})});const data=await res.json();logEl.innerHTML+="<p style='color:lime'>✅ Success! Opening "+data.total+" instances...</p>";data.instances.forEach((inst,i)=>setTimeout(()=>{window.open(inst.url,`_blank_${i}`);logEl.innerHTML+=`<p>→ Instance ${i+1} opened ${inst.proxyUsed==="Yes"?"(via proxy)":""}</p>`;},i*180));}catch(err){logEl.innerHTML+="<p style='color:red'>❌ Error: Backend not reachable.<br>Check your server IP and port.</p>";console.error(err);}}
+</script></body></html>
