@@ -5,14 +5,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Multi Video Instance Launcher</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#0a0a0a;color:#fff;margin:0;padding:20px}.container{max-width:700px;margin:40px auto;background:#111;padding:30px;border-radius:12px;box-shadow:0 10px 30px rgba(0,255,157,.1)}h1{text-align:center;color:#00ff9d}label{display:block;margin:15px 0 8px;font-weight:bold;color:#00ff9d}input{width:100%;padding:14px;background:#222;border:2px solid #333;color:#fff;border-radius:8px;font-size:16px}button{width:100%;padding:16px;margin-top:20px;background:#00ff9d;color:#000;border:none;border-radius:8px;font-size:18px;font-weight:bold;cursor:pointer}button:hover{background:#00cc7a}.log{margin-top:20px;background:#1a1a1a;padding:15px;border-radius:8px;max-height:400px;overflow-y:auto;font-family:monospace;font-size:14px}
+body{font-family:system-ui,sans-serif;background:#0a0a0a;color:#fff;margin:0;padding:20px}
+.container{max-width:900px;margin:30px auto}
+.panel{background:#111;padding:24px;border-radius:12px;box-shadow:0 10px 30px rgba(0,255,157,.1)}
+h1{text-align:center;color:#00ff9d;margin-top:0}
+label{display:block;margin:12px 0 6px;font-weight:bold;color:#00ff9d}
+input{width:100%;padding:12px;background:#222;border:2px solid #333;color:#fff;border-radius:8px;font-size:16px;box-sizing:border-box}
+button{width:100%;padding:14px;margin-top:16px;background:#00ff9d;color:#000;border:none;border-radius:8px;font-size:18px;font-weight:bold;cursor:pointer}
+button:hover{background:#00cc7a}
+.status{margin-top:14px;font-family:monospace;font-size:14px;min-height:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:24px}
+.card{background:#111;border:1px solid #222;border-radius:10px;overflow:hidden}
+.card .head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px;background:#161616}
+.card .device{color:#00ff9d;font-weight:bold}
+.card .ip{color:#888;font-family:monospace}
+.card .player{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+.card iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 </style>
 </head>
-<body><div class="container"><h1>🎥 Multi Video Launcher</h1>
-<label>Video / Stream URL</label><input type="text" id="url" placeholder="https://youtube.com/watch?v=...">
-<label>Number of Instances (1-15)</label><input type="number" id="count" value="5" min="1" max="15">
-<button onclick="launchInstances()">🚀 Launch Instances</button><div class="log" id="log"></div></div>
+<body>
+<div class="container">
+<div class="panel">
+<h1>🎥 Multi Video Launcher</h1>
+<label>Video / Stream URL</label>
+<input type="text" id="url" placeholder="https://youtube.com/watch?v=...">
+<label>Number of Instances (1-15)</label>
+<input type="number" id="count" value="5" min="1" max="15">
+<button onclick="launchInstances()">🚀 Launch Instances</button>
+<div class="status" id="status"></div>
+</div>
+<div class="grid" id="grid"></div>
+</div>
 <script>
 const BACKEND_URL="";
-async function launchInstances(){const url=document.getElementById('url').value.trim();const count=document.getElementById('count').value;const logEl=document.getElementById('log');if(!url)return alert("Please enter a video URL");logEl.innerHTML="<p style='color:orange'>Connecting to backend...</p>";try{const res=await fetch(`${BACKEND_URL}/api/launch`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url,count})});const data=await res.json();logEl.innerHTML+="<p style='color:lime'>✅ Success! Opening "+data.total+" instances...</p>";data.instances.forEach((inst,i)=>setTimeout(()=>{window.open(inst.url,`_blank_${i}`);logEl.innerHTML+=`<p>→ Instance ${i+1} opened ${inst.proxyUsed==="Yes"?"(via proxy)":""}</p>`;},i*180));}catch(err){logEl.innerHTML+="<p style='color:red'>❌ Error: Backend not reachable.<br>Check your server IP and port.</p>";console.error(err);}}
-</script></body></html>
+async function launchInstances(){
+  const url=document.getElementById('url').value.trim();
+  const count=document.getElementById('count').value;
+  const statusEl=document.getElementById('status');
+  const grid=document.getElementById('grid');
+  if(!url)return alert("Please enter a video URL");
+  statusEl.innerHTML="<span style='color:orange'>Connecting to backend...</span>";
+  grid.innerHTML="";
+  try{
+    const res=await fetch(`${BACKEND_URL}/api/launch`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url,count})});
+    const data=await res.json();
+    if(!res.ok){statusEl.innerHTML=`<span style='color:red'>❌ ${data.error||'Request failed'}</span>`;return;}
+    statusEl.innerHTML=`<span style='color:lime'>✅ Playing ${data.total} instances.</span> ${data.message}`;
+    data.instances.forEach((inst,i)=>{
+      const card=document.createElement('div');
+      card.className='card';
+      card.innerHTML=`
+        <div class="head">
+          <span class="device">#${i+1} · ${inst.device}</span>
+          <span class="ip">${inst.ip}${inst.proxyUsed==="Yes"?" (proxy)":""}</span>
+        </div>
+        <div class="player"><iframe src="${inst.embedUrl}" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>`;
+      grid.appendChild(card);
+    });
+  }catch(err){
+    statusEl.innerHTML="<span style='color:red'>❌ Error: Backend not reachable.</span>";
+    console.error(err);
+  }
+}
+</script>
+</body>
+</html>
