@@ -125,6 +125,7 @@ def create_app():
 
         max_instances = min(count, 15)
         embed_url = build_embed_url(url)
+        video_id = extract_video_id(url)
         instances = []
         for i in range(max_instances):
             proxy = get_next_proxy()
@@ -140,6 +141,7 @@ def create_app():
                     "id": str(uuid.uuid4()),
                     "url": url,
                     "embedUrl": embed_url,
+                    "videoId": video_id,
                     "launchUrl": url,
                     "device": DEVICES[i % len(DEVICES)],
                     "ip": ip,
