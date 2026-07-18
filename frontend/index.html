@@ -19,6 +19,10 @@ button:hover{background:#00cc7a}
 .card .head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px;background:#161616}
 .card .device{color:#00ff9d;font-weight:bold}
 .card .ip{color:#888;font-family:monospace}
+.badge{font-family:system-ui;font-size:11px;padding:1px 6px;border-radius:10px}
+.badge.ok{background:#0b3d2e;color:#00ff9d}
+.badge.warn{background:#3d0b0b;color:#ff6b6b}
+.badge.sim{background:#333;color:#aaa}
 .card .player{position:relative;width:100%;aspect-ratio:16/9;background:#000}
 .card iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 </style>
@@ -54,10 +58,13 @@ async function launchInstances(){
     data.instances.forEach((inst,i)=>{
       const card=document.createElement('div');
       card.className='card';
+      const tag=inst.proxyUsed==="Yes"
+        ? (inst.verified?"<span class='badge ok'>proxy ✓</span>":"<span class='badge warn'>proxy ✗</span>")
+        : "<span class='badge sim'>simulated</span>";
       card.innerHTML=`
         <div class="head">
           <span class="device">#${i+1} · ${inst.device}</span>
-          <span class="ip">${inst.ip}${inst.proxyUsed==="Yes"?" (proxy)":""}</span>
+          <span class="ip">${inst.ip} ${tag}</span>
         </div>
         <div class="player"><iframe src="${inst.embedUrl}" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>`;
       grid.appendChild(card);

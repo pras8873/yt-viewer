@@ -23,7 +23,17 @@ of instances, and click **Launch**.
 ### Environment variables
 
 - `PORT` — port to listen on (default `3000`)
-- `PROXIES` — optional comma-separated list of proxies to rotate through
+- `PROXIES` — optional comma-separated list of proxy URLs (e.g. `http://user:pass@host:port`). Each launched instance is assigned one round-robin, and its **real egress IP** is verified by making a request through it.
+- `IP_ECHO_URL` — service used to detect a proxy's egress IP (default `https://api.ipify.org?format=json`)
+- `PROXY_TIMEOUT` — seconds to wait when verifying a proxy (default `6`)
+
+### Proxy routing
+
+- With `PROXIES` set, `/api/launch` returns each instance's verified `ip` and `verified: true`; the UI shows a `proxy ✓` badge. Unreachable proxies fall back to the proxy host with `verified: false` (`proxy ✗`).
+- Without `PROXIES`, instances get a simulated IP (`verified: false`, `simulated` badge).
+- `GET /api/proxies` lists each configured proxy and its detected egress IP — use it as a health check.
+
+Note: the embedded players still stream from the viewer's browser IP. `PROXIES` associates each instance with a real, distinct backend IP; routing actual playback through different IPs would require server-side headless browsers per instance.
 
 ## Deploy on DigitalOcean
 
