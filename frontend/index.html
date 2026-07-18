@@ -13,6 +13,6 @@ body{font-family:system-ui,sans-serif;background:#0a0a0a;color:#fff;margin:0;pad
 <label>Number of Instances (1-15)</label><input type="number" id="count" value="5" min="1" max="15">
 <button onclick="launchInstances()">🚀 Launch Instances</button><div class="log" id="log"></div></div>
 <script>
-const BACKEND_URL="http://your-server-ip:3000";
+const BACKEND_URL="";
 async function launchInstances(){const url=document.getElementById('url').value.trim();const count=document.getElementById('count').value;const logEl=document.getElementById('log');if(!url)return alert("Please enter a video URL");logEl.innerHTML="<p style='color:orange'>Connecting to backend...</p>";try{const res=await fetch(`${BACKEND_URL}/api/launch`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url,count})});const data=await res.json();logEl.innerHTML+="<p style='color:lime'>✅ Success! Opening "+data.total+" instances...</p>";data.instances.forEach((inst,i)=>setTimeout(()=>{window.open(inst.url,`_blank_${i}`);logEl.innerHTML+=`<p>→ Instance ${i+1} opened ${inst.proxyUsed==="Yes"?"(via proxy)":""}</p>`;},i*180));}catch(err){logEl.innerHTML+="<p style='color:red'>❌ Error: Backend not reachable.<br>Check your server IP and port.</p>";console.error(err);}}
 </script></body></html>
