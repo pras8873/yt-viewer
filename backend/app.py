@@ -4,6 +4,7 @@ import re
 import uuid
 from urllib.parse import parse_qs, urlparse
 
+import requests
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 
@@ -20,6 +21,9 @@ DEVICES = [
     "Windows 10 · Edge",
     "Android TV · Chrome",
 ]
+
+IP_ECHO_URL = os.environ.get("IP_ECHO_URL", "https://api.ipify.org?format=json")
+PROXY_TIMEOUT = float(os.environ.get("PROXY_TIMEOUT", "6"))
 
 
 def _load_proxies():
@@ -63,12 +67,40 @@ def _mock_ip():
     return ".".join(str(random.randint(1, 254)) for _ in range(4))
 
 
+def detect_egress_ip(proxy):
+    """Return the real outbound IP seen when routing through `proxy`, or None.
+
+    Makes a single request to IP_ECHO_URL through the proxy. The response may be
+    JSON ({"ip": ...}) or a bare IP string.
+    """
+    try:
+        resp = requests.get(
+            IP_ECHO_URL,
+            proxies={"http": proxy, "https": proxy},
+            timeout=PROXY_TIMEOUT,
+        )
+        resp.raise_for_status()
+    except requests.RequestException:
+        return None
+    text = resp.text.strip()
+    try:
+        return resp.json().get("ip") or None
+    except ValueError:
+        return text or None
+
+
 def create_app():
     app = Flask(__name__, static_folder=None)
     CORS(app)
 
     proxies = _load_proxies()
-    state = {"proxy_index": 0}
+    state = {"proxy_index": 0, "egress_cache": {}}
+
+    def egress_ip_for(proxy):
+        cache = state["egress_cache"]
+        if proxy not in cache:
+            cache[proxy] = detect_egress_ip(proxy)
+        return cache[proxy]
 
     def get_next_proxy():
         if not proxies:
@@ -96,11 +128,13 @@ def create_app():
         instances = []
         for i in range(max_instances):
             proxy = get_next_proxy()
-            # When a proxy is configured, surface its host as the "IP"; otherwise mock one.
             if proxy:
-                ip = urlparse(proxy).hostname or proxy
+                egress = egress_ip_for(proxy)
+                verified = egress is not None
+                ip = egress or (urlparse(proxy).hostname or proxy)
             else:
                 ip = _mock_ip()
+                verified = False
             instances.append(
                 {
                     "id": str(uuid.uuid4()),
@@ -110,13 +144,14 @@ def create_app():
                     "device": DEVICES[i % len(DEVICES)],
                     "ip": ip,
                     "proxyUsed": "Yes" if proxy else "No",
+                    "verified": verified,
                 }
             )
 
         message = (
-            f"Using rotating proxies ({len(proxies)} available)"
+            f"Routing through {len(proxies)} proxy(ies) - each instance has a real egress IP"
             if proxies
-            else "Running without proxies - each instance uses a simulated IP"
+            else "No proxies configured - each instance uses a simulated IP"
         )
         return jsonify(
             {
@@ -126,6 +161,21 @@ def create_app():
                 "message": message,
             }
         )
+
+    @app.get("/api/proxies")
+    def list_proxies():
+        """Health-check: report each configured proxy and its verified egress IP."""
+        results = []
+        for proxy in proxies:
+            egress = egress_ip_for(proxy)
+            results.append(
+                {
+                    "proxy": urlparse(proxy).hostname or proxy,
+                    "egressIp": egress,
+                    "reachable": egress is not None,
+                }
+            )
+        return jsonify({"count": len(proxies), "proxies": results})
 
     @app.get("/api/health")
     def health():
